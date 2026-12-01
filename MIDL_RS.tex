@@ -375,7 +375,10 @@ every budget. The external cohorts repeat the pattern. A single region is again 
 76.4 on CPTAC-BRCA and 68.2 on UCH, 2.4 and 4.5 points below $N=2$), the gated model then
 reaches 85.1 on CPTAC-BRCA at $N=4$ and 75.5 on UCH at $N=8$, and neither cohort improves
 beyond those budgets. There the gated model is ahead of the image branch by up to 3.8 points on
-CPTAC-BRCA and within 1.5 points of it on UCH.
+CPTAC-BRCA and within 1.5 points of it on UCH. The learned gate stays slightly above one at every
+budget, with a fold mean between 1.04 at $N=1$ and 1.08 at $N=8$ and no trend with $N$
+(\tableref{tab:gate} in \appendixref{app:gate}), so the fused model weights the image branch a
+little more than the graph whatever the amount of tissue.
 
 % Figure: Dissertation/code/figures/latex/fig_auroc_vs_n_rs.py
 \begin{figure}[!ht]
@@ -605,5 +608,33 @@ Atlas, RSEM) and compared with the TCGA research RS that the models are trained 
   {\caption{The CPTAC-BRCA surrogate RS recipe applied to TCGA-BRCA RNA sequencing against the TCGA research RS used for training (left; colour: TCGA high-risk label) and the agreement of the high-risk calls at the same high-risk fraction (right).}}
   {\includegraphics[width=\linewidth]{figures/fig_rs_recipe_check.pdf}}
 \end{figure}
+
+\clearpage  % flush the previous appendix's floats so they stay with their section
+\section{Learned Gate Across Region Budgets}
+\label{app:gate}
+
+The scalar gate $g$ of \equationref{eq:fusion} after training, for the gated RS model on the
+five TCGA-BRCA folds at each region budget (\tableref{tab:gate}). Values above one weight the
+image branch more than the graph branch.
+
+% Data: Dissertation/Results/tables/gate_by_n.csv (fold*_result.csv, column img_gate)
+\begin{table}[!ht]
+\floatconts
+  {tab:gate}
+  {\caption{Learned gate $g$ of the gated RS model per region budget $N$ (TCGA-BRCA, five folds).}}
+  {\small
+  \begin{tabular}{lcccccc}
+  \hline
+  $N$ & Fold 1 & Fold 2 & Fold 3 & Fold 4 & Fold 5 & Mean $\pm$ SD \\
+  \hline
+  1  & 1.025 & 1.006 & 1.021 & 1.099 & 1.058 & 1.042 $\pm$ 0.037 \\
+  2  & 1.102 & 1.013 & 1.022 & 1.115 & 1.056 & 1.062 $\pm$ 0.046 \\
+  4  & 1.036 & 1.040 & 1.035 & 1.100 & 1.032 & 1.049 $\pm$ 0.029 \\
+  8  & 1.102 & 1.119 & 1.025 & 1.035 & 1.093 & 1.075 $\pm$ 0.042 \\
+  16 & 1.037 & 1.111 & 1.021 & 1.058 & 1.057 & 1.057 $\pm$ 0.034 \\
+  \hline
+  \end{tabular}}
+\end{table}
+
 
 \end{document}
