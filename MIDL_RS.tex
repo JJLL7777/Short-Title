@@ -238,6 +238,13 @@ z^{g}_{r} = \mathrm{LayerNorm}\!\left( \mathrm{ReLU}\!\left( W \left[ \tfrac{1}{
 \end{equation}
 where $V_r$ is the node set of region $r$. The readout retains both the typical nucleus and the
 most extreme one, since a single highly abnormal nucleus can be diagnostically decisive.
+We set $d_g = 128$, the width of the image branch below, after comparing
+$d_g \in \{16, 32, 64, 128, 256, 512\}$ at $N=2$ (\appendixref{app:dg}). Every width from 64 to
+512 puts the gated model within about a point of the others on TCGA, far inside the
+fold-to-fold spread, and equal widths let $g$ in \equationref{eq:fusion} weigh two vectors of
+the same size. The largest gain over the image branch came at $d_g=256$ (1.5 points, the only
+significant one), which we did not adopt because it doubles the graph parameters for half a
+point over $d_g=128$.
 
 The image encoder reads the same region as pixels. The region is divided into a $4 \times 4$
 grid of 1024-pixel tiles, and each tile is divided again into a $4 \times 4$ grid of 256-pixel
@@ -642,5 +649,35 @@ image branch more than the graph branch.
   \end{tabular}}
 \end{table}
 
+
+\clearpage  % flush the previous appendix's floats so they stay with their section
+\section{Width of the Graph Branch}
+\label{app:dg}
+
+The gated RS model at $N=2$ with the graph width $d_g$ varied and the image branch fixed at 128
+dimensions (\tableref{tab:dg}). $\Delta$ is the fold-wise paired difference from the image-only
+model on TCGA-BRCA, with a 95\% patient bootstrap confidence interval stratified by fold.
+
+% Data: Dissertation/Results/tables/region_sweep.csv, region_deltas.csv;
+%       Results/runs/region5fold/external/odx_external_metrics.csv
+\begin{table}[!ht]
+\floatconts
+  {tab:dg}
+  {\caption{Graph width sweep at $N=2$ (RS AUROC \%; TCGA: mean $\pm$ SD over folds; external: five-fold ensemble; $^{*}$CI excludes zero).}}
+  {\small
+  \begin{tabular}{lcccccc}
+  \hline
+  $d_g$ & Graph : image & TCGA-BRCA & $\Delta$ vs image [95\% CI] & $g$ & CPTAC-BRCA & UCH \\
+  \hline
+  image only & -- & 84.2 $\pm$ 4.0 & -- & -- & 78.0 & 72.1 \\
+  16  & 1:8 & 84.6 $\pm$ 4.3 & $+0.4$ [$-0.9$, 1.8] & 1.05 & 79.8 & 72.5 \\
+  32  & 1:4 & 84.5 $\pm$ 4.7 & $+0.3$ [$-0.6$, 1.2] & 1.06 & 80.6 & 72.0 \\
+  64  & 1:2 & 84.6 $\pm$ 3.4 & $+0.4$ [$-0.7$, 1.6] & 1.06 & 77.3 & 72.5 \\
+  128 & 1:1 & 85.1 $\pm$ 3.9 & $+1.0$ [$-0.4$, 2.3] & 1.06 & 78.8 & 72.7 \\
+  256 & 2:1 & 85.6 $\pm$ 5.0 & $+1.5$ [0.2, 2.6]$^{*}$ & 1.05 & 80.1 & 72.8 \\
+  512 & 4:1 & 84.9 $\pm$ 3.7 & $+0.7$ [$-0.5$, 1.8] & 1.08 & 81.2 & 72.2 \\
+  \hline
+  \end{tabular}}
+\end{table}
 
 \end{document}
