@@ -337,13 +337,16 @@ seeded by the slide itself, so every model and every budget $N$ sees exactly the
 and the comparisons are paired. The TCGA band in \figureref{fig:auroc-vs-n} is therefore the
 spread across folds alone.
 
-The second source of variation is the region draw, which the protocol above holds fixed. We
-therefore split the sixteen regions of every slide into non-overlapping sets of $N$
-($r_{kN},\dots,r_{(k+1)N-1}$), retrain the gated model on every set with the same splits and
-seeds, and test every trained model on every set, giving $16^2$, $8^2$, $4^2$ and $2^2$
-train-set/test-set combinations for $N = 1, 2, 4, 8$ ($N=16$ has a single draw, and
-\figureref{fig:auroc-vs-n} uses set 0). Test patients are always those held out by the fold or
-the external cohort, so only the tissue shown to the model changes.
+The second source of variation is the region draw, which the protocol above holds fixed. For
+this analysis 32 regions are drawn per slide by the same seeded procedure (the first sixteen are
+those used above) and split into non-overlapping sets of $N$ ($r_{kN},\dots,r_{(k+1)N-1}$). For
+each $N \in \{1, 2, 4, 8\}$ the gated model is retrained on each of the first four sets with the
+same splits and seeds, and every trained model is tested on each of the four, giving $4 \times 4
+= 16$ train-set/test-set combinations per budget; $N=16$ has two sets and four combinations. Set
+0 is the draw used in \figureref{fig:auroc-vs-n}. Test patients are always those held out by
+the fold or the external cohort, so only the tissue shown to the model changes; a slide with too
+few regions for a set is left out of that set only (on UCH, 312--417 patients per set at
+$N=8$).
 
 \paragraph{Training.}
 Models are trained for 60 epochs with AdamW (learning rate $10^{-4}$, weight decay $10^{-3}$)
@@ -388,27 +391,29 @@ little more than the graph whatever the amount of tissue.
   {\includegraphics[width=\linewidth]{figures/fig_auroc_vs_n_rs.pdf}}
 \end{figure}
 
-Changing which regions a slide contributes reproduces the same pattern. Retrained and tested on
-every non-overlapping set of $N$ regions (\tableref{tab:resample}), the gated model varies by
-0.5--0.8 points on TCGA for $N \geq 2$, against 3.1--4.2 points across folds. A single region is
-again both weaker and less stable: over its 256 combinations the mean is 82.0 with a spread of
-1.1 points on TCGA, and the spread reaches 3.4 points on CPTAC-BRCA and 3.1 on UCH. The mean
-over draws rises from 82.0 at $N=1$ to 85.8 at $N=8$, mostly between $N=1$ and $N=2$.
-Externally the spread for $N \geq 2$ is 0.9--3.1 points, and on CPTAC-BRCA it falls from 3.1 at
-$N=2$ to 0.9 at $N=4$. The curve is therefore not an artefact of one draw, and $N=4$ keeps the
-accuracy of $N=16$ for a quarter of its pre-processing time (\tableref{tab:cost}).
+Changing which regions a slide contributes reproduces the same pattern. Over the
+train-set/test-set combinations (\tableref{tab:resample}), the gated model varies by 0.4--0.6
+points on TCGA for $N \geq 2$, against 3.1--4.2 points across folds. A single region is again the
+weakest budget on all three cohorts, and on TCGA and CPTAC-BRCA also the least stable (spread 0.8
+and 3.8 points); on UCH its spread (2.0) is close to that of $N=2$ (2.2). On TCGA the mean over
+draws rises from 83.0 at $N=1$ to 86.0 at $N=16$, mostly between $N=1$ and $N=2$, and beyond
+$N=2$ the external means change by about 2 points at most (CPTAC-BRCA 81.7--83.5, UCH
+73.2--75.3). Using every available draw for $N=1$ ($16 \times 16$) and $N=2$ ($8 \times 8$) gives
+the same picture (TCGA $82.0 \pm 1.1$ and $84.3 \pm 0.8$). The curve is therefore not an artefact
+of one draw, and $N=4$ comes within a point of $N=16$ on TCGA for a quarter of its
+pre-processing time (\tableref{tab:cost}).
 \begin{table}[!ht]
 \floatconts
   {tab:resample}
-  {\caption{Gated AUROC (\%, mean $\pm$ SD) over all train-set/test-set combinations of non-overlapping region draws.}}
+  {\caption{Gated AUROC (\%, mean $\pm$ SD) over train-set/test-set combinations of non-overlapping region draws ($4 \times 4$ for $N \leq 8$, $2 \times 2$ for $N=16$).}}
   {\small
-  \begin{tabular}{lcccc}
+  \begin{tabular}{lccccc}
   \hline
-  Cohort & $N=1$ & $N=2$ & $N=4$ & $N=8$ \\
+  Cohort & $N=1$ & $N=2$ & $N=4$ & $N=8$ & $N=16$ \\
   \hline
-  TCGA-BRCA  & 82.0 $\pm$ 1.1 & 84.3 $\pm$ 0.8 & 85.2 $\pm$ 0.6 & 85.8 $\pm$ 0.5 \\
-  CPTAC-BRCA & 79.6 $\pm$ 3.4 & 81.6 $\pm$ 3.1 & 83.5 $\pm$ 0.9 & 83.2 $\pm$ 0.9 \\
-  UCH        & 68.6 $\pm$ 3.1 & 71.3 $\pm$ 2.3 & 73.2 $\pm$ 2.0 & 74.1 $\pm$ 1.4 \\
+  TCGA-BRCA  & 83.0 $\pm$ 0.8 & 84.5 $\pm$ 0.6 & 85.2 $\pm$ 0.6 & 85.6 $\pm$ 0.4 & 86.0 $\pm$ 0.5 \\
+  CPTAC-BRCA & 80.3 $\pm$ 3.8 & 82.8 $\pm$ 2.7 & 83.5 $\pm$ 0.9 & 81.7 $\pm$ 1.6 & 82.7 $\pm$ 1.4 \\
+  UCH        & 69.8 $\pm$ 2.0 & 73.2 $\pm$ 2.2 & 73.2 $\pm$ 2.0 & 73.5 $\pm$ 1.8 & 75.3 $\pm$ 1.3 \\
   \hline
   \end{tabular}}
 \end{table}
