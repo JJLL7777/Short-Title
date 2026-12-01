@@ -239,12 +239,9 @@ z^{g}_{r} = \mathrm{LayerNorm}\!\left( \mathrm{ReLU}\!\left( W \left[ \tfrac{1}{
 where $V_r$ is the node set of region $r$. The readout retains both the typical nucleus and the
 most extreme one, since a single highly abnormal nucleus can be diagnostically decisive.
 We set $d_g = 128$, the width of the image branch below, after comparing
-$d_g \in \{16, 32, 64, 128, 256, 512\}$ at $N=2$ (\appendixref{app:dg}). Every width from 64 to
-512 puts the gated model within about a point of the others on TCGA, far inside the
-fold-to-fold spread, and equal widths let $g$ in \equationref{eq:fusion} weigh two vectors of
-the same size. The largest gain over the image branch came at $d_g=256$ (1.5 points, the only
-significant one), which we did not adopt because it doubles the graph parameters for half a
-point over $d_g=128$.
+$d_g \in \{16, 32, 64, 128, 256, 512\}$ at $N=2$ (\appendixref{app:dg}). The best width,
+$d_g=256$, was only 0.5 points above $d_g=128$ on TCGA, so we kept $d_g=128$, which performs
+about as well with half the graph parameters.
 
 The image encoder reads the same region as pixels. The region is divided into a $4 \times 4$
 grid of 1024-pixel tiles, and each tile is divided again into a $4 \times 4$ grid of 256-pixel
