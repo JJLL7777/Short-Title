@@ -108,6 +108,7 @@ Our contributions are as follows.
   recurrence score, identifying where the predictive signal resides and not only how much
   tissue is needed to find it.
 \end{itemize}
+
 \section{Related Work}
 \label{sec:related-work}
 
@@ -124,71 +125,35 @@ commonly built on them, as in CGC-Net \citep{zhou2019} and HACT-Net \citep{pati2
 
 \paragraph{Patch encoding: UNI2-h.}
 UNI \citep{chen2024} describes whole patches instead of single cells. It is a vision
-transformer trained with DINOv2 \citep{oquab2024}. It matches different views of the same image, and it fills in
-masked regions from their surroundings. UNI2-h, the variant we use, is a ViT-H/14 of roughly
-681M parameters. It was trained on more than 200 million patches from over 350,000 slides. Its
-pretraining is documented not to include TCGA, which keeps our TCGA evaluation uncontaminated.
-In an independent benchmark it ranked near the top across slide- and patch-level tasks
-\citep{campanella2025}. The output is one embedding vector per patch. Such frozen embeddings
-now serve as the instance features in most MIL pipelines \citep{lu2021, filiot2023}.
-
-\paragraph{Super-resolution: Swin2SR.}
-Swin2SR \citep{conde2022} is a transformer built on Swin V2 blocks \citep{liu2022}. It computes
-self-attention inside local windows, and it shifts those windows between consecutive layers.
-This captures context across windows while keeping the cost linear in the number of pixels. The
-$\times 4$ variant we use is trained on DF2K, a collection of natural images, with bicubically
-downsampled inputs and an $\ell_1$ pixel loss.
+transformer trained with DINOv2 \citep{oquab2024}, so no labels are used. UNI2-h, the variant
+we use, is a ViT-H/14 of roughly 681M parameters, trained on more than 200 million patches from
+over 350,000 slides. Its pretraining is documented not to include TCGA, which keeps our TCGA
+evaluation uncontaminated. In an independent benchmark it ranked near the top across slide- and
+patch-level tasks \citep{campanella2025}. The output is one embedding vector per patch, and
+such frozen embeddings now serve as the instance features in most MIL pipelines
+\citep{lu2021, filiot2023}.
 
 \paragraph{Message passing over cell graphs.}
-A graph neural network (GNN) updates each node from its neighbours. We write $h^{(l)}_i$ for the
-embedding of node $i$ at layer $l$ and $\mathcal{N}(i)$ for its neighbourhood. We use the graph
-convolutional network (GCN) \citep{kipf2017}, which applies a symmetric normalised convolution,
-\begin{equation}
-\label{eq:gcn}
-h^{(l+1)}_{i} = \sigma\!\left( \sum_{j \in \mathcal{N}(i) \cup \{i\}}
-\frac{W^{(l)} h^{(l)}_{j}}{\sqrt{\hat{d}_i \hat{d}_j}} \right),
-\end{equation}
-where $\hat{d}_i$ is the degree of node $i$ including its self-loop. The normalising term
-damps the degree signal without removing it, so a node is described mainly by the morphology
-of its neighbours rather than by how many it has. GCN is also the simplest and cheapest of the
-common operators, which matters when one graph holds several thousand nuclei.
+A graph neural network updates each node from its neighbours. We use the graph convolutional
+network (GCN) \citep{kipf2017}, whose symmetric normalisation damps the degree signal without
+removing it, so a node is described mainly by the morphology of its neighbours rather than by
+how many it has. GCN is also the simplest and cheapest of the common operators, which matters
+when one graph holds several thousand nuclei.
 
 \paragraph{Edge derivation in cell graphs.}
 The edge rule decides which notion of neighbourhood the graph encodes. Delaunay triangulation,
 which joins nuclei whose Voronoi cells share a boundary, gives a connected planar graph that
 approximates physical cell contact, and it is the usual choice when the graph should represent
 tissue architecture rather than mere proximity \citep{gunduz2004, lu2022}. Its decisive property
-here is that it needs no scale parameter. The common alternatives each fix one parameter: a radius rule
-ties connectivity to a distance tuned to one cohort's nuclear spacing \citep{pati2022}, and a
-$k$-nearest-neighbour rule fixes $k$ in advance \citep{zhou2019}.
-
-\paragraph{Predicting the recurrence score from H\&E.}
-The 21-gene recurrence score summarises the expression of sixteen cancer-related genes. These
-are normalised against five reference genes and aggregated into four functional group scores
-\citep{paik2004}. The unscaled score is a fixed weighted sum of those groups,
-\begin{equation}
-\label{eq:rs}
-\begin{split}
-\mathrm{RS}_{u} = \;&+0.47\,\mathrm{HER2} - 0.34\,\mathrm{ER} + 1.04\,\mathrm{Prolif}
-+ 0.10\,\mathrm{Invasion} \\
-&+ 0.05\,\mathrm{CD68} - 0.08\,\mathrm{GSTM1} - 0.07\,\mathrm{BAG1},
-\end{split}
-\end{equation}
-where each term is the expression score of a gene group (ER: oestrogen receptor group; Prolif:
-proliferation group) or of a single gene. The HER2 and proliferation group scores are
-thresholded from below before they enter \equationref{eq:rs}. The result is then rescaled to
-the reported $0$--$100$ range as
-$\mathrm{RS} = \min\{100, \max\{0,\, 20(\mathrm{RS}_{u} - 6.7)\}\}$ \citep{paik2004}.
-Proliferation is visible as enlarged nuclei, dense chromatin, mitotic figures and crowding,
-while oestrogen signalling accompanies a differentiated, tubule-forming architecture with
-uniform nuclei \citep{elston1991}, and it is this that makes the score accessible from
-morphology at all.
+here is that it needs no scale parameter. The common alternatives each fix one parameter: a
+radius rule ties connectivity to a distance tuned to one cohort's nuclear spacing
+\citep{pati2022}, and a $k$-nearest-neighbour rule fixes $k$ in advance \citep{zhou2019}.
 
 \section{Methods}
 \label{sec:methods}
 
 % Figure: Dissertation/code/figures/latex/fig_pipeline_regions_rs.py
-\begin{figure}[htbp]
+\begin{figure}[!t]
 \floatconts
   {fig:pipeline}
   {\caption{Pipeline on one TCGA slide. (a)--(c) Tissue detection and the sixteen nested regions, coloured by the smallest budget $N$ that includes them. (d) One $4096$-pixel region with the $4 \times 4$ grid of tiles embedded by UNI2-h. (e) HoVer-Net nuclei coloured by type. (f) The Delaunay cell graph over the whole region. Bottom: the dual-branch model.}}
@@ -203,21 +168,17 @@ morphometric descriptor, and the nuclei of a region are joined into one cell gra
 half is the model. A graph branch encodes the cell graph of a region, an image branch encodes
 the same region from its tiles, a learned gate fuses the two, attention over regions reduces a
 slide to one vector, and a head produces the prediction.
-\sectionref{sec:cell-graph-construction} covers the first half and
-\sectionref{sec:dual-branch-architecture} the second. Finally,
-\sectionref{sec:region-sampling-protocol} describes the experiment that determines how many
-regions are actually needed.
 
 \subsection{Cell Graph Construction}
 \label{sec:cell-graph-construction}
 
-First, regions are drawn. Tissue is separated from background glass by Otsu thresholding of a
+First, tissue is separated from background glass by Otsu thresholding of a
 low-resolution level of the slide. Candidate windows of $4096 \times 4096$ level-0 pixels
 ($1.02$\,mm on a side) are laid on a half-window stride. Windows with a tissue fraction below
 0.6 are discarded, or below 0.3 if none survives, and $N$ non-overlapping windows are then
 drawn at random with a seed fixed per slide.
 
-Second, resolution is harmonised. The three cohorts are scanned at different magnifications,
+Second, resolution is united. The three cohorts are scanned at different magnifications,
 and HoVer-Net separates touching nuclei reliably only at the resolution it was trained for, so
 we bring every region to a common effective $0.25\,\mu$m/px with the transformer-based
 super-resolution model Swin2SR \citep{conde2022}. Slides scanned at $20\times$ (51 TCGA slides
@@ -227,41 +188,45 @@ from a $4 \times 4$ block of adjacent tissue tiles, centre-cropped to 1024 pixel
 $\times 4$. Every region therefore enters segmentation with the same physical field of about
 $1\,\mathrm{mm}^{2}$ and the same effective resolution.
 
-To confirm that upsampling restores the structure HoVer-Net relies on, we take 20 native
-$40\times$ TCGA regions from different slides (central 512\,$\mu$m), degrade them to $20\times$
-and $10\times$ by area averaging, bring them back to $0.25\,\mu$m/px with Swin2SR (with the
-pipeline's settings) or with bicubic interpolation, and match the HoVer-Net detections on each
-version to those on the native image by centroid (one-to-one, within 4\,$\mu$m). The $\times 2$
-path is almost lossless with either method (F1 0.98). On the $\times 4$ path, Swin2SR recovers
-92\% of the nuclei with 90\% type agreement and keeps 97\% of the matched neoplastic nuclei
-neoplastic. Bicubic interpolation misses 15\% of the nuclei and relabels a quarter of the
-neoplastic ones, mostly as connective (\appendixref{app:sr}, \figureref{fig:sr-fidelity} and \tableref{tab:sr-fidelity}).
-After Swin2SR the neoplastic fraction, on which the node features depend, is off by 4.9
-percentage points on average, against 11.5 after bicubic interpolation.
+To check that upsampling restores the structure HoVer-Net relies on, we degrade 20 native
+$40\times$ TCGA regions to $20\times$ and $10\times$, restore them with Swin2SR or with bicubic
+interpolation, and match the resulting detections to those on the native image. The $\times 2$
+path is almost lossless either way (F1 0.98). On the $\times 4$ path Swin2SR recovers 92\% of
+the nuclei with 90\% type agreement, whereas bicubic interpolation misses 15\% and relabels a
+quarter of the neoplastic nuclei, mostly as connective. The neoplastic fraction, on which the
+node features depend, is therefore off by 4.9 percentage points after Swin2SR against 11.5
+after bicubic (\appendixref{app:sr}, \figureref{fig:sr-fidelity} and \tableref{tab:sr-fidelity}).
 
 Third, nuclei are segmented and joined into a graph. Each $1.02$\,mm region is passed whole
-through HoVer-Net \citep{graham2019} with PanNuke-pretrained weights (tile mode with
-overlapping stitching, so that nuclei on internal boundaries are not cut), which returns for
+through HoVer-Net \citep{graham2019} with PanNuke-pretrained weights, which returns for
 every nucleus a centroid, a polygonal contour, an axis-aligned bounding box, and one of six
-PanNuke cell types with its confidence. How many nuclei a region holds differs by cohort: a
-TCGA region contains 3,971 on average (median 3,855, interquartile range 2,286--5,198), against
-4,122 in CPTAC-BRCA and 2,664 in UCH. Each nucleus then becomes a node carrying a
+PanNuke cell types with its confidence. 
+
+% How many nuclei a region holds differs by cohort: a
+% TCGA region contains 3,971 on average (median 3,855, interquartile range 2,286--5,198), against
+% 4,122 in CPTAC-BRCA and 2,664 in UCH. 
+
+Each nucleus then becomes a node carrying a
 $13$-dimensional morphometric descriptor built entirely from that output: the centroid (2), a
 one-hot encoding of the six PanNuke classes (6), the type confidence (1), and four shape terms,
 namely log nuclear area, log perimeter, bounding-box aspect ratio and convexity (4), with the
 centroid and the shape terms $z$-scored within the region. Edges are derived from the centroid
-coordinates by Delaunay triangulation, which connects nuclei whose Voronoi cells are adjacent,
-so one graph spans the whole region and runs straight across the boundaries of the sixteen
-tiles seen by the image branch. The rule requires no scale parameter, so it applies unchanged
-to cohorts whose nuclear density differs. Regions with too few nuclei to triangulate are
+coordinates by Delaunay triangulation. 
+
+% The rule requires no scale parameter, so it applies unchanged
+% to cohorts whose nuclear density differs.
+
+Regions with too few nuclei to triangulate are
 background, yield no graph, and are discarded.
 
 \subsection{Dual-Branch Architecture}
 \label{sec:dual-branch-architecture}
 
-The model has five components, and the first two run in parallel over the same region.
+The model has two stages. Two encoders run in parallel over the same region and each produces
+one embedding of it, and a prediction stage turns those two embeddings into a slide-level risk
+estimate.
 
-First, the graph branch. The region graph is processed by a graph convolutional network (GCN)
+The graph encoder reads the region's cell graph. It is a graph convolutional network (GCN)
 \citep{kipf2017} of $L=3$ layers and width $d_g=128$, each layer followed by batch
 normalisation, ReLU and dropout. Node embeddings $h_i$ are pooled by concatenating their mean
 and element-wise maximum and projecting back to $d_g$,
@@ -273,28 +238,27 @@ z^{g}_{r} = \mathrm{LayerNorm}\!\left( \mathrm{ReLU}\!\left( W \left[ \tfrac{1}{
 where $V_r$ is the node set of region $r$. The readout retains both the typical nucleus and the
 most extreme one, since a single highly abnormal nucleus can be diagnostically decisive.
 
-Second, the image branch. The same region is divided into a $4 \times 4$ grid of 1024-pixel
-tiles, and each tile is divided again into a $4 \times 4$ grid of 256-pixel views, so that
-cell-level detail is not blurred away by the resizing UNI2-h \citep{chen2024} requires. Each
-view is embedded by the frozen encoder, taking the class token concatenated with the mean patch
-token (3072-d), and the sixteen view embeddings are averaged. Each tile vector is projected to
-128 dimensions by LayerNorm, a linear map, ReLU and dropout. The sixteen tiles are then pooled
-by gated attention \citep{ilse2018} and normalised, giving $z^{u}_{r}$.
+The image encoder reads the same region as pixels. The region is divided into a $4 \times 4$
+grid of 1024-pixel tiles, and each tile is divided again into a $4 \times 4$ grid of 256-pixel
+views, so that cell-level detail is not blurred away by the resizing UNI2-h \citep{chen2024}
+requires. Each view is embedded by the frozen encoder, taking the class token concatenated with
+the mean patch token (3072-d), and the sixteen view embeddings are averaged. Each tile vector
+is projected to 128 dimensions by LayerNorm, a linear map, ReLU and dropout, and the sixteen
+tiles are then pooled by gated attention \citep{ilse2018} and normalised, giving $z^{u}_{r}$.
 
-Third, the two branches are fused at region level, before slide aggregation, by a single
-learned scalar that scales the image branch against the normalised graph branch,
+The prediction stage begins by fusing the two embeddings at region level, before slide
+aggregation, with a single learned scalar that scales the image branch against the normalised
+graph branch,
 \begin{equation}
 \label{eq:fusion}
 z_{r} = \left[\, g \cdot z^{u}_{r} \;\big\|\; z^{g}_{r} \,\right],
 \end{equation}
 where $g$ is initialised at 1 and learned with the rest of the network. Both branch outputs are
-layer-normalised, so $g$ is directly interpretable as the relative weight of the image branch.
-A value $g>1$ means the image branch dominates and $g<1$ the cell graph, and we report it as a
-result.
+layer-normalised, so $g$ is directly interpretable as the relative weight of the image branch:
+$g>1$ means the image branch dominates and $g<1$ the cell graph, and we report it as a result.
 
-Fourth, the regions are aggregated with attention. The fused region vectors
-$\{z_r\}_{r=1}^{N}$ of a slide are reduced to a single slide vector by gated attention pooling
-\citep{ilse2018},
+The fused region vectors $\{z_r\}_{r=1}^{N}$ of a slide are then reduced to a single slide
+vector by gated attention pooling \citep{ilse2018},
 \begin{equation}
 \label{eq:abmil}
 z_{S} = \sum_{r} a_{r} z_{r}, \qquad
@@ -304,9 +268,9 @@ a_{r} = \frac{\exp\!\left( w^{\top} \left( \tanh(V z_{r}) \odot \sigma(U z_{r}) 
 where $\sigma$ is the logistic sigmoid. The weights $a_r$ can be read directly as region
 importance, and inspected against the morphology of the regions they select.
 
-Fifth, the head produces the prediction. The slide vector passes through LayerNorm, a linear
-layer of width 64, ReLU and dropout into a single logit, trained on the binarised recurrence
-score with a class-weighted binary cross-entropy,
+Finally, the slide vector passes through LayerNorm, a linear layer of width 64, ReLU and
+dropout into a single logit, trained on the binarised recurrence score with a class-weighted
+binary cross-entropy,
 \begin{equation}
 \label{eq:loss}
 \mathcal{L} = -\frac{1}{|B|} \sum_{S \in B} \Big[ \omega\, y_S \log \hat{p}_S
@@ -320,8 +284,8 @@ where $n_{+}$ and $n_{-}$ count the positive and negative training slides.
 The budget $N \in \{1, 2, 4, 8, 16\}$ is the quantity we vary, which corresponds to roughly
 1--16\,mm$^2$ of tissue per slide. Region draws are nested, so every larger budget adds tissue
 to the smaller one instead of replacing it. All other components are held fixed while $N$ is
-swept, so the resulting curve isolates the dependence on coverage, and all regions of a slide
-are used in training and inference.
+swept, so the resulting curve isolates the dependence on coverage, and all regions of a slide are used in training and inference.
+
 \section{Experiments and Results}
 \label{sec:experiments}
 
@@ -341,7 +305,6 @@ This places 302 of the 1,038 patients in the high-risk class.
 \paragraph{UCH (external).}
 The first external cohort, collected at the University of Chicago Hospital (UCH), contributes
 472 slides from 417 patients. Unlike TCGA it carries clinically assayed Oncotype DX scores,
-which makes it the stricter test of generalisation: the model must transfer across scanner,
 magnification and label provenance. Slides with $\mathrm{RS} \geq 26$ are labelled high risk,
 giving 77 high-risk patients.
 
@@ -349,77 +312,70 @@ giving 77 high-risk patients.
 The second external cohort, the Clinical Proteomic Tumor Analysis Consortium breast cancer
 cohort (CPTAC-BRCA), contributes 263 slides from 108 patients, out of the 122 patients with
 slides. It is a mix of $40\times$ and $20\times$ scans and, like TCGA, has no clinical assay.
-We compute a surrogate RS from RNA sequencing: $\log_2(\mathrm{TPM}+1)$ expression is
+We compute a surrogate RS from RNA sequencing, $\log_2(\mathrm{TPM}+1)$ expression is
 normalised to the five reference genes, each gene is min--max scaled to 0--15 across the
 cohort, and \equationref{eq:rs} is applied. A patient is labelled high risk if
 $\mathrm{RS}_u \geq 12.24$, a cut-off fixed before any model was applied, which places the same
 fraction in the high-risk class as in TCGA (28.7\%) and gives 34 high-risk patients. Applied to
 TCGA-BRCA RNA sequencing, the same recipe correlates with the TCGA research RS at Spearman
 $\rho = 0.95$ ($n = 1{,}024$) and reproduces its high-risk labels with 93\% agreement (Cohen's
-$\kappa = 0.83$; \figureref{fig:rs-recipe}), so the CPTAC-BRCA labels follow the same definition
+$\kappa = 0.83$; \figureref{fig:rs-recipe}), so the CPTAC-BRCA labels follow the same trend
 as the training labels.
 
-\paragraph{Protocol.}
-Internal evaluation follows the protocol of \citet{guo2026}: patient-level, label-stratified
-five-fold cross-validation with a 7:1:2 train/validation/test ratio per fold. Their split
-files are not released, so the splits are regenerated with the same protocol and a fixed seed,
-and every model in this paper uses the same files. Every slide of a patient falls in the same
-partition, and a patient's score is the mean of their slide probabilities. We report the mean
-and standard deviation of the test AUROC over the five folds. The external cohorts are never
-used for model selection: each configuration is applied as the ensemble of its five fold models
-(mean of the five slide probabilities) without retraining or recalibration, and we report
-patient-level AUROC with a 95\% confidence interval from 2,000 patient bootstrap resamples.
-Seeds are fixed so that every comparison is paired: the region draw of a slide is seeded by the
-slide itself, the five splits are generated once and shared by all models, and each fold has
-its own training seed. Every model, every budget $N$ and every rerun therefore sees exactly the
-same tissue, so the TCGA band in \figureref{fig:auroc-vs-n} is the spread across folds alone,
-and the spread caused by the region draw is measured separately below.
+\paragraph{Evaluation protocol.}
+Two things vary in the evaluation apart from the model itself: which patients are held out, and
+which regions of a slide are selected. We measure both, and keep them separate. Internal
+evaluation follows the protocol of \citet{guo2026}: patient-level, label-stratified five-fold
+cross-validation with a 7:1:2 train/validation/test ratio per fold. Every slide of a patient
+falls in the same partition, and a patient's score is the mean of their slide probabilities. We
+report the mean and standard deviation of the test AUROC over the five folds. The external
+cohorts are never used for training or model selection: each configuration is applied as the
+ensemble of its five fold models (mean of the five slide probabilities) without retraining or
+recalibration, and we report patient-level AUROC with a 95\% confidence interval from 2,000
+patient bootstrap resamples. Seeds are fixed throughout, and the region draw of a slide is
+seeded by the slide itself, so every model and every budget $N$ sees exactly the same tissue
+and the comparisons are paired. The TCGA band in \figureref{fig:auroc-vs-n} is therefore the
+spread across folds alone.
 
-\paragraph{Region resampling.}
-Because each slide contributes a single random draw, we test whether the results depend on which
-regions were drawn. The sixteen regions of every slide are split into non-overlapping sets of
-$N$ regions ($r_{kN},\dots,r_{(k+1)N-1}$), giving sixteen sets for $N=1$, eight for $N=2$, four
-for $N=4$ and two for $N=8$; $N=16$ uses all sixteen regions and therefore has a single draw. Set 0 is the draw
-used in \figureref{fig:auroc-vs-n}. The
-gated model is retrained on every set with the same splits and seeds, and every trained model is
-then tested on every set, both on the set it was trained on and on all others. This gives 256,
-64, 16 and 4 train-set/test-set combinations for $N = 1, 2, 4, 8$ per cohort. Test patients are always the
-held-out patients of the fold (or the external cohort), so only the tissue shown to the model
-changes. A slide with no region in a test set is left out of that set only.
+The second source of variation is the region draw, which the protocol above holds fixed. We
+therefore split the sixteen regions of every slide into non-overlapping sets of $N$
+($r_{kN},\dots,r_{(k+1)N-1}$), retrain the gated model on every set with the same splits and
+seeds, and test every trained model on every set, giving $16^2$, $8^2$, $4^2$ and $2^2$
+train-set/test-set combinations for $N = 1, 2, 4, 8$ ($N=16$ has a single draw, and
+\figureref{fig:auroc-vs-n} uses set 0). Test patients are always those held out by the fold or
+the external cohort, so only the tissue shown to the model changes.
 
 \paragraph{Training.}
 Models are trained for 60 epochs with AdamW (learning rate $10^{-4}$, weight decay $10^{-3}$)
 and cosine annealing to $10^{-6}$, a batch of four slides and dropout 0.3, on a single
 GPU. The checkpoint with the best patient-level validation AUROC is evaluated on the test fold.
-Graphs and tile embeddings are pre-computed, so training cost is dominated by the GNN and grows
-linearly with $N$.
+Graphs and tile embeddings are pre-computed, so training cost is dominated by the GNN and grows linearly with $N$.
 
 \paragraph{Cost measurement.}
 All costs are measured on a single NVIDIA RTX 3090 Ti, with pre-processing throughput taken
 from the extraction logs and the model itself timed on 120 TCGA slides that hold all sixteen
 regions. Cost grows linearly with the region budget, and pre-processing dominates it: raising
 $N$ from 1 to 16 takes a new slide from under a minute to a quarter of an hour
-(\tableref{tab:cost} in \appendixref{app:cost}). A budget at the low end of the range is therefore the one worth having,
-provided accuracy does not depend on it.
+(\tableref{tab:cost} in \appendixref{app:cost}). 
+
 
 \subsection{Performance Across Region Budgets and Region Draws}
 \label{sec:more-region-sampling}
 
-\paragraph{Five-fold results.}
-On TCGA a single region falls short, but from two regions on the gated model is almost flat
-(\figureref{fig:auroc-vs-n}): 82.7 at $N=1$, then 85.1 at $N=2$, 85.9 at $N=4$, 86.3 at $N=8$
-and 85.5 at $N=16$. From $N=2$ to $N=16$ the range is 1.2 points, well inside the fold-to-fold
-standard deviation of 3.1--4.2 points, so eight times more tissue buys nothing that can be
-distinguished from noise. The image branch alone behaves the same way (83.6 at $N=1$, then
-84.2 to 86.1, most of it between $N=2$ and $N=4$). The graph branch alone is the exception: it
-rises from 72.3 at $N=1$ to 80.4 at $N=8$ and gains more from extra regions than either of the
-others, which shows that additional tissue does change what a branch can learn even where the
+
+On TCGA a single region falls short, and from two regions on the gated model is almost flat
+(\figureref{fig:auroc-vs-n}). It scores 82.7 at $N=1$, 85.1 at $N=2$, 85.9 at $N=4$, 86.3 at
+$N=8$ and 85.5 at $N=16$. From $N=2$ to $N=16$ the range is 1.2 points, well inside the
+fold-to-fold standard deviation of 3.1--4.2 points. The image branch alone behaves the same
+way, rising from 83.6 at $N=1$ into a band of 84.2--86.1. The graph branch alone is the
+exception. It rises from 72.3 at $N=1$ to 80.4 at $N=8$ and gains more from extra regions than
+either of the others, so additional tissue does change what a branch can learn even where the
 fused model stops improving. It nevertheless stays 5.5--11 points behind the image branch at
-every budget. The external cohorts repeat the pattern (\figureref{fig:auroc-vs-n}, centre and
-right). A single region is again too few (gated 76.4 on CPTAC-BRCA and 68.2 on UCH, 2.4 and
-4.5 points below $N=2$); gated RS then reaches 85.1 on CPTAC-BRCA at $N=4$ and 75.5 on UCH at
-$N=8$, and neither cohort improves beyond those budgets. The gated model is ahead of the image
-branch by up to 3.8 points on CPTAC and within 1.5 points of it on UCH.
+every budget. The external cohorts repeat the pattern. A single region is again weak (gated
+76.4 on CPTAC-BRCA and 68.2 on UCH, 2.4 and 4.5 points below $N=2$), the gated model then
+reaches 85.1 on CPTAC-BRCA at $N=4$ and 75.5 on UCH at $N=8$, and neither cohort improves
+beyond those budgets. There the gated model is ahead of the image branch by up to 3.8 points on
+CPTAC-BRCA and within 1.5 points of it on UCH.
 
 % Figure: Dissertation/code/figures/latex/fig_auroc_vs_n_rs.py
 \begin{figure}[!ht]
@@ -429,20 +385,15 @@ branch by up to 3.8 points on CPTAC and within 1.5 points of it on UCH.
   {\includegraphics[width=\linewidth]{figures/fig_auroc_vs_n_rs.pdf}}
 \end{figure}
 
-\paragraph{Region draws.}
-Training on a different draw of regions changes little once a slide contributes two or more
-regions. Retraining the gated model on every non-overlapping set of $N$ regions and testing it
-on every set (\tableref{tab:resample}), the spread on TCGA is 0.5--0.8 points for $N \geq 2$,
-against 3.1--4.2 points across folds for the same model. A single region is both weaker and
-less stable: over its 256 combinations the mean is 82.0 with a spread of 1.1 points on TCGA,
-and the spread reaches 3.4 points on CPTAC-BRCA and 3.1 on UCH. The mean over draws rises from
-$N=1$ to $N=8$ (82.0 to 85.8), mostly between $N=1$ and $N=2$, so the flat curve above is not an
-artefact of one favourable draw, although that draw was indeed slightly favourable at $N=2$
-(85.1 against a mean of 84.3). Externally the spread for $N \geq 2$ is 0.9--3.1 points, and on
-CPTAC it falls from 3.1 at $N=2$ to 0.9 at $N=4$. The condition left open above is therefore met:
-accuracy does not depend on the budget beyond $N=4$, and $N=4$ keeps the accuracy of $N=16$ for
-a quarter of its pre-processing time (\tableref{tab:cost}).
-
+Changing which regions a slide contributes reproduces the same pattern. Retrained and tested on
+every non-overlapping set of $N$ regions (\tableref{tab:resample}), the gated model varies by
+0.5--0.8 points on TCGA for $N \geq 2$, against 3.1--4.2 points across folds. A single region is
+again both weaker and less stable: over its 256 combinations the mean is 82.0 with a spread of
+1.1 points on TCGA, and the spread reaches 3.4 points on CPTAC-BRCA and 3.1 on UCH. The mean
+over draws rises from 82.0 at $N=1$ to 85.8 at $N=8$, mostly between $N=1$ and $N=2$.
+Externally the spread for $N \geq 2$ is 0.9--3.1 points, and on CPTAC-BRCA it falls from 3.1 at
+$N=2$ to 0.9 at $N=4$. The curve is therefore not an artefact of one draw, and $N=4$ keeps the
+accuracy of $N=16$ for a quarter of its pre-processing time (\tableref{tab:cost}).
 \begin{table}[!ht]
 \floatconts
   {tab:resample}
@@ -472,10 +423,11 @@ nuclear size (area CV, $\rho = 0.47$), a measure of nuclear pleomorphism. High-R
 also denser and more neoplastic, with less connective tissue ($\rho = -0.28$). Architectural
 descriptors are weaker ($|\rho| \le 0.15$). The area CV is also the strongest correlate on both
 external cohorts (CPTAC-BRCA $\rho = 0.33$, UCH $\rho = 0.21$), and the only significant one on
-CPTAC-BRCA. Because the node features are $z$-scored within each region, the
-region-level spread of nuclear size is not directly available to the graph branch.
+CPTAC-BRCA. 
+% Because the node features are $z$-scored within each region, the
+% region-level spread of nuclear size is not directly available to the graph branch.
 % Figure: Dissertation/code/figures/latex/fig_morph_heatmap_rs.py (data: Results/tables/region_morphology.csv)
-\begin{figure}[!ht]
+\begin{figure}[!t]
 \floatconts
   {fig:morph}
   {\caption{Spearman $\rho$ between patient-mean region descriptors and the continuous RS ($^{*}q<0.05$, $^{**}q<0.001$, Benjamini--Hochberg within cohort).}}
@@ -518,62 +470,52 @@ region-level spread of nuclear size is not directly available to the graph branc
 %   \end{tabular}}
 % \end{table}
 
-\section{Discussion}
-\label{sec:discussion}
+% \section{Discussion}
+% \label{sec:discussion}
 
-The recurrence score can be read from a few square millimetres of tissue, though not from one.
-A single region costs 2.4 points on TCGA and as much or more on the external cohorts, but from
-$N=2$ to $N=16$ the gated model varies by only 1.2 points on TCGA, less than the spread across
-folds, and the spread across region draws is under a point; the external cohorts stop
-improving at $N=4$ or $N=8$. At two regions the gated model reaches 85.1 on TCGA-BRCA, against 79.7 reported for
-patch-based deep learning on the same cohort \citep{howard2024}. A plausible reason for the
-saturation is that the correlates of the score in \figureref{fig:morph} (nuclear pleomorphism,
-neoplastic fraction and the amount of connective tissue) are properties of the tumour as a
-whole rather than of rare foci, so two regions of tumour already sample them. In practice this
-lowers the time per slide from 9--14 minutes to 1--2 minutes (\tableref{tab:cost}).
-
-The cell graph, by contrast, adds little to the image branch. On TCGA the gated and image-only
-models are within one point of each other at every budget, well inside the fold-to-fold
-spread, and the learned gate settles slightly above one ($g = 1.01$--$1.12$ across folds and
-budgets), so the fused model leans on the image branch. Only on CPTAC-BRCA is the gated model
-ahead by more, up to 3.8 points, and that gain lies within its wide confidence interval. This
-is not surprising: the image branch inherits a frozen foundation model trained on a very large
-collection of slides, whereas the graph branch is trained from scratch on about 730 training
-patients per fold and stays 5.5--11 points behind on its own. The strongest correlate of the
-RS in all three cohorts is the variability of neoplastic nuclear size, which the
-within-region $z$-score of the shape node features removes, so we tested whether this
-normalisation hides the signal. At $N=2$, $z$-scoring the four shape terms with the training
-fold's statistics instead raised the graph branch on TCGA by 1.4 points (95\% CI $-0.7$ to
-3.4, higher in all five folds), but changed it by less than a point on both external cohorts,
-left the gated model unchanged ($-0.5$ points, $g = 1.08$); unnormalised physical units lowered
-the graph branch on TCGA by 0.9 points. No difference was significant. The normalisation therefore does not explain why the graph adds little. The graph is
-more useful here as a means of interpretation than of prediction: its descriptors point to nuclear
-pleomorphism, which is a component of histological grade \citep{elston1991} and the visible
-side of the proliferation genes that dominate \equationref{eq:rs}.
-
+% The recurrence score can be read from a few square millimetres of tissue, though not from one.
+% Every cohort improves when the budget goes from one region to two, by 2.4 points on TCGA and by
+% as much or more externally. After that the curves flatten. On TCGA the gated model varies by
+% only 1.2 points between $N=2$ and $N=16$, which is less than the spread across folds, and the
+% spread across region draws is under a point. The external cohorts gain a little more and then
+% stop, at $N=4$ on CPTAC-BRCA and $N=8$ on UCH. At two regions the gated model reaches 85.1 on
+% TCGA-BRCA, against 79.7 reported for patch-based deep learning on the same cohort
+% \citep{howard2024}. One plausible reason for the saturation lies in the correlates of
+% \figureref{fig:morph}. Nuclear pleomorphism, neoplastic fraction and the amount of connective
+% tissue are properties of the tumour as a whole, which could be effectively sampled by two regions. In practice this lowers the time per slide from 9--14 minutes
+% to 1--2 minutes (\tableref{tab:cost}).
 \section{Conclusion}
 \label{sec:conclusion}
 
-We predicted the 21-gene recurrence score from H\&E with a region-level model that fuses a
-cell graph network and a pathology foundation model through a learned gate, and varied the
-amount of tissue it sees. One region of 1\,mm$^2$ per slide is too few, but two reach an AUROC
-of 85.1 on TCGA-BRCA, and the external cohorts need no more than four to eight, so the cost of processing a slide
-can be cut about eightfold without losing accuracy. Interpretable descriptors of the
-cell graphs identify nuclear pleomorphism as the strongest correlate of the score in all three
-cohorts. The graph branch, however, did not significantly improve prediction over the image
-branch alone, which is why any model that fuses a cell graph with a foundation model should be
+We predicted the 21-gene recurrence score from H\&E with a region-level model that fuses a cell
+graph network and a pathology foundation model through a learned gate, and varied the amount of
+tissue it sees. One region of $1\,\mathrm{mm}^2$ is too few: every cohort improves when the
+budget goes from one region to two, by 2.4 points on TCGA and by as much or more externally.
+After that the curves flatten. On TCGA the gated model varies by only 1.2 points between $N=2$
+and $N=16$, which is less than the spread across folds, and the spread across region draws is
+under a point. The external cohorts gain a little more and then stop, at $N=4$ on CPTAC-BRCA
+and $N=8$ on UCH. At two regions the model reaches 85.1 on TCGA-BRCA, against 79.7 reported for
+patch-based deep learning on the same cohort \citep{howard2024}, and the cost of a slide falls
+from 9--14 minutes to 1--2 minutes (\tableref{tab:cost}).
+
+One plausible reason for the saturation lies in the correlates of \figureref{fig:morph}.
+Nuclear pleomorphism, neoplastic fraction and the amount of connective tissue are properties of
+the tumour as a whole, which two regions already sample. Those same descriptors are what the
+graph contributes here. The cell graph adds little to prediction: the gated and image-only
+models are within one point of each other at every budget, and the learned gate settles
+slightly above one ($g = 1.01$--$1.12$), so the fused model leans on the image branch. This is
+not surprising, since the image branch inherits a frozen foundation model trained on a very
+large collection of slides while the graph branch is trained from scratch on about 730 patients
+per fold. Any model that fuses a cell graph with a foundation model should therefore be
 compared against the image-only baseline.
 
-Future work should look for ways to make better use of the graph. Restoring region-level
-shape statistics in the node features was not enough, so the pleomorphism signal that the
-morphology analysis found could instead be passed to the model as an explicit region-level
-descriptor next to the pooled graph embedding. A second is to pretrain the graph branch on cell graphs from many
-cohorts instead of training it from scratch, so that it starts closer to the image encoder.
-A third is a richer fusion than a single scalar gate, for example cross-attention between
-nuclei and the tile tokens around them, or regularising the image branch so that the graph is
-pushed to contribute information the image does not already carry. Finally, since a small
-budget suffices, the graph could be used to choose which regions to analyse, and the model
-should be tested on further cohorts with clinically assayed scores.
+Future work should look for ways to make better use of the graph. A richer fusion than a single
+scalar gate is one direction. Cross-attention between nuclei and the tile tokens around them is
+one option. Regularising the image branch is another, so that the graph is pushed to contribute
+what the image does not already carry.
+% Finally, since a small
+% budget suffices, the graph could be used to choose which regions to analyse, and the model
+% should be tested on further cohorts with clinically assayed scores.
 
 \clearpage  % Acknowledgements, references and appendix do not count toward the page limit
 
