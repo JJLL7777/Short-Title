@@ -61,7 +61,7 @@ from 0 to 100, and patients who score below 26 generally gain little from chemot
 \citep{sparano2018, breastcancernow2025oncotype}. By sparing these patients cytotoxic treatment,
 such assays have reduced overtreatment in early breast cancer \citep{mohamed2022pathobiologic}.
 
-These assays, however. They are expensive and run in central laboratories, so
+These assays, however, are expensive and run in central laboratories, so
 results take one to two weeks and delay treatment decisions. They also consume tumour tissue
 that may be needed for other tests. Access varies between healthcare systems and is most limited
 in resource-poor settings, so molecular risk stratification is not equally available to every
@@ -109,7 +109,7 @@ its morphometric descriptors, and edges join nuclei that are physically adjacent
 from its neighbours, so that the learned representation captures both the morphology of
 individual cells and the local architecture they form. Cell graphs have been used for cancer
 grading and breast lesion subtyping \citep{zhou2019, pati2022}, and GNNs have also been built over
-patches rather than nuclei \citep{lu2022, chen2021}, but cell-level graphs have not, to our knowledge, been used to predict the RS from H&E in breast cancer.
+patches rather than nuclei \citep{lu2022, chen2021}, but cell-level graphs have not, to our knowledge, been used to predict the RS from H\&E in breast cancer.
 
 
 The second assumption is that the whole slide must be processed. MIL pipelines either tile the
@@ -215,7 +215,7 @@ low-resolution level of the slide. Candidate windows of $4096 \times 4096$ level
 drawn at random with a seed fixed per slide.
 
 Second, every region is brought to a common effective resolution of $0.25\,\mu$m/px, because
-segmentation model, we used, HoVer-Net, separate touching nuclei reliably only at the resolution it was trained on. Therefore, to align the resolution, regions from slides scanned at lower magnification are upsampled with the super-resolution model
+the segmentation model we use, HoVer-Net, separates touching nuclei reliably only at the resolution it was trained on. Therefore, to align the resolution, regions from slides scanned at lower magnification are upsampled with the super-resolution model
 Swin2SR \citep{conde2022} (\sectionref{sec:setup}). 
 
 
@@ -285,8 +285,7 @@ $d_g=256$, was only 0.5 points above $d_g=128$ on TCGA, so we kept $d_g=128$, wh
 about as well with half the graph parameters.
 
 Each 4096 by 4096 px region is divided into a $4 \times 4$
-grid of 1024-pixel tiles, and each tile is divided again into a $4 \times 4$ grid of 256-pixel, in order to match the foundation model (UNI2-h) input size \citep{chen2024}
-requires. Each mini-patch is embedded by the frozen encoder, taking the class token concatenated with
+grid of 1024-pixel tiles, and each tile is divided again into a $4 \times 4$ grid of 256-pixel mini-patches to match the input size of the foundation model, UNI2-h \citep{chen2024}. Each mini-patch is embedded by the frozen encoder, taking the class token concatenated with
 the mean patch token (3072-d), and the sixteen mini-patch embeddings are averaged. Each 1024-pixel tile vector is projected to 128 dimensions by LayerNorm, a linear map, ReLU and dropout, and then pooled by gated attention \citep{ilse2018} and normalised, giving $z^{u}_{r}$.
 
 The prediction stage begins by fusing the two embeddings at region level, before slide
@@ -341,7 +340,7 @@ percentile of the HR+/HER2$-$ subset following \citet{howard2024}. This places 3
 \paragraph{UCH (external).}
 The first external cohort, collected at the University of Chicago Hospital (UCH), contributes
 472 slides from 417 patients. Unlike TCGA it carries clinically assayed Oncotype DX scores,
-magnification and label provenance. Slides with $\mathrm{RS} \geq 26$ are labelled high risk,
+magnification and label provenance. Patients with $\mathrm{RS} \geq 26$ are labelled high risk,
 giving 77 high-risk patients.
 
 \paragraph{CPTAC-BRCA (external).}
@@ -365,7 +364,7 @@ restore, segmentation after $\times 2$ upsampling is almost unchanged (F1 0.98).
 $\times 4$, Swin2SR keeps the error in the neoplastic fraction to 4.9 points, against 11.5 for
 bicubic interpolation (\appendixref{app:sr}).
 
-\subsection{Evaluation protocol.}
+\subsection{Evaluation Protocol}
 \label{sec:region-sampling-protocol}
 On TCGA-BRCA we follow \citet{guo2026}: patient-level, label-stratified five-fold
 cross-validation (7:1:2 train/validation/test), with a patient's score taken as the mean of
@@ -396,13 +395,13 @@ that set only (on UCH, 312--417 patients per set at $N=8$).
 \paragraph{Training.}
 Models were trained for 60 epochs with AdamW (learning rate $10^{-4}$, weight decay $10^{-3}$)
 and cosine annealing to $10^{-6}$, a batch of four slides and dropout 0.3, on a single
-GPU. The checkpoint with the best patient-level validation AUROC wes applied to the test fold.
+GPU. The checkpoint with the best patient-level validation AUROC was applied to the test fold.
 Graphs and tile embeddings were pre-computed, so the measured training cost was largely dominated by the GNN and grows linearly with $N$.
 
 \paragraph{Cost measurement.}
 All costs were measured on a single NVIDIA RTX 3090 Ti, with pre-processing throughput taken
 from the extraction logs and the model itself timed on 120 TCGA slides that hold all sixteen
-regions. Cost grow linearly with the region budget, and pre-processing dominates it: raising
+regions. Costs grow linearly with the region budget, and pre-processing dominates it: raising
 $N$ from 1 to 16 takes a new slide from under a minute to a quarter of an hour
 (\tableref{tab:cost} in \appendixref{app:cost}). 
 
@@ -650,7 +649,7 @@ neoplastic nuclei, mostly as connective tissue.
 Tissue, nuclei and run time per slide for each region budget (\tableref{tab:cost}). The total
 inference time of a new slide is dominated by pre-processing, whose throughput is taken from the
 extraction logs; the model columns time the region model alone on pre-computed graphs and
-embeddings (\sectionref{sec:setup}).
+embeddings (\sectionref{sec:region-sampling-protocol}).
 
 \begin{table}[!ht]
 \floatconts
@@ -685,16 +684,28 @@ and grouped into functional scores \citep{paik2004}. The unscaled score is
 &+ 0.05\,\mathrm{CD68} - 0.08\,\mathrm{GSTM1} - 0.07\,\mathrm{BAG1},
 \end{split}
 \end{equation}
-where each term is the score of a gene group or a single gene, and the HER2 and proliferation
-scores are thresholded from below. For CPTAC-BRCA, $\log_2(\mathrm{TPM}+1)$ expression is
+where CD68, GSTM1 and BAG1 enter as single genes and the four group scores are
+\begin{equation}
+\label{eq:rs-groups}
+\begin{split}
+\mathrm{HER2} &= \max\{8,\; 0.9\,\textit{GRB7} + 0.1\,\textit{ERBB2}\},\\
+\mathrm{ER} &= \tfrac{1}{4}\left(0.8\,\textit{ESR1} + 1.2\,\textit{PGR} + \textit{BCL2} + \textit{SCUBE2}\right),\\
+\mathrm{Prolif} &= \max\{6.5,\; \tfrac{1}{5}(\textit{MKI67} + \textit{AURKA} + \textit{BIRC5} + \textit{CCNB1} + \textit{MYBL2})\},\\
+\mathrm{Invasion} &= \tfrac{1}{2}\left(\textit{CTSL2} + \textit{MMP11}\right),
+\end{split}
+\end{equation}
+with each gene symbol denoting its normalised expression on the 0--15 scale. The reference genes
+are \textit{ACTB}, \textit{GAPDH}, \textit{RPLP0}, \textit{GUSB} and \textit{TFRC}. For CPTAC-BRCA, $\log_2(\mathrm{TPM}+1)$ expression is
 normalized to the five reference genes, each gene is min--max scaled to 0--15 across the
 cohort, \equationref{eq:rs} is applied, and patients with $\mathrm{RS}_u \geq 12.24$ are
 labelled high risk.
 
 
-The CPTAC-BRCA surrogate RS recipe applied to TCGA-BRCA RNA sequencing (cBioPortal PanCancer
-Atlas, RSEM) and compared with the TCGA research RS that the models are trained on
-(\figureref{fig:rs-recipe}).
+To check the recipe, we apply it unchanged to TCGA-BRCA RNA sequencing (cBioPortal PanCancer
+Atlas, RSEM) and compare it with the TCGA research RS that the models are trained on
+(\figureref{fig:rs-recipe}). The two scores correlate at Spearman $\rho = 0.95$
+($n = 1{,}024$), and at the same high-risk fraction the recipe reproduces the TCGA labels with
+93\% agreement (Cohen's $\kappa = 0.83$).
 
 % Figure: Dissertation/code/figures/extra/rs_recipe_check.py (TCGA RNA: cBioPortal brca_tcga_pan_can_atlas_2018, RSEM)
 \begin{figure}[!ht]
