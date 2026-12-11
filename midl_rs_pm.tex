@@ -331,22 +331,27 @@ where $n_{+}$ and $n_{-}$ count the positive and negative training slides.
 \label{sec:setup}
 \paragraph{TCGA-BRCA (internal).}
 TCGA-BRCA contributes 1,096 slides from 1,038 patients, streamed as diagnostic
-formalin-fixed sections from the NCI Imaging Data Commons, and all of them yield at least the
-first two regions. Labels are taken from the TCGA clinical fields used by \citet{guo2026}.
+formalin-fixed sections from the NCI Imaging Data Commons (IDC,
+\url{https://portal.imaging.datacommons.cancer.gov}), and all of them yield at least the
+first two regions. Clinical and RNA sequencing data are available from the NCI Genomic Data
+Commons (GDC, \url{https://portal.gdc.cancer.gov}) and cBioPortal (\url{https://www.cbioportal.org}). Labels are taken from the TCGA clinical fields used by \citet{guo2026}.
 TCGA never ran the commercial Oncotype DX assay, so the RS label is a research-grade score
 computed from bulk RNA sequencing of the 21 genes \citep{paik2004}, thresholded at the 85th
 percentile of the HR+/HER2$-$ subset following \citet{howard2024}. This places 302 of the 1,038 patients in the high-risk class.
 
 \paragraph{UCH (external).}
 The first external cohort, collected at the University of Chicago Hospital (UCH), contributes
-472 slides from 417 patients. Unlike TCGA it carries clinically assayed Oncotype DX scores,
-magnification and label provenance. Patients with $\mathrm{RS} \geq 26$ are labelled high risk,
+472 slides from 417 patients. It was released by \citet{howard2024} as anonymised tile
+images with patient annotations (\url{https://doi.org/10.5281/zenodo.7490381}). Unlike TCGA it
+carries clinically assayed Oncotype DX scores, magnification and label provenance. Patients with $\mathrm{RS} \geq 26$ are labelled high risk,
 giving 77 high-risk patients.
 
 \paragraph{CPTAC-BRCA (external).}
 The second external cohort, the Clinical Proteomic Tumor Analysis Consortium breast cancer
 cohort (CPTAC-BRCA), contributes 263 slides from 108 patients, out of the 122 patients with
-slides. It is a mix of $40\times$ and $20\times$ scans and, like TCGA, has no clinical assay. We
+slides. Slides are obtained from the IDC and RNA sequencing from the GDC
+(\url{https://gdc.cancer.gov/about-gdc/contributed-genomic-data-cancer-research/clinical-proteomic-tumor-analysis-consortium-cptac}).
+It is a mix of $40\times$ and $20\times$ scans and, like TCGA, has no clinical assay. We
 therefore compute a surrogate RS from its RNA sequencing 
 (\appendixref{app:rs-recipe}) and label as high risk the same fraction of patients as in TCGA
 (28.7\%), with the cut-off fixed before any model was applied. This gives 34 high-risk
